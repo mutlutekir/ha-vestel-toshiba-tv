@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable, Sequence
 import logging
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Awaitable, Callable, Sequence
 
 import aiohttp
 
@@ -59,7 +59,9 @@ async def async_send_keys(host: str, port: int, codes: Sequence[int]) -> None:
         await async_send_key(host, port, code)
 
 
-async def async_send_key_repeated(host: str, port: int, code: int, count: int) -> None:
+async def async_send_key_repeated(
+    host: str, port: int, code: int, count: int
+) -> None:
     """Send the same key code several times with a short pause in between."""
     await async_send_keys(host, port, [code] * count)
 

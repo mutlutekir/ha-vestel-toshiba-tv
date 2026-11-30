@@ -1,11 +1,11 @@
 """Protocol tests using a local HTTP/WebSocket TV; no Home Assistant needed."""
 
 import asyncio
+from contextlib import suppress
 import importlib.util
+from pathlib import Path
 import sys
 import unittest
-from contextlib import suppress
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from aiohttp import web
