@@ -334,11 +334,10 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
 
     async def _async_get_volume(self) -> int | None:
         """Use the existing event listener when DLNA volume is unavailable."""
-        return await async_get_volume(
-            self._host,
-            DMR_PORT,
-            smartcenter=lambda: self._listener.async_get_volume(self._port),
-        )
+        volume = await async_get_volume(self._host, DMR_PORT)
+        if volume is None:
+            volume = await self._listener.async_get_volume(self._port)
+        return volume
 
     async def _async_read_volume(self) -> None:
         """Read volume from DLNA or SmartCenter; mute still uses DLNA."""

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -177,20 +177,13 @@ async def async_dmr_get(host: str, port: int, action: str) -> str | None:
         return None
 
 
-async def async_get_volume(
-    host: str,
-    port: int,
-    *,
-    smartcenter: Callable[[], Awaitable[int | None]] | None = None,
-) -> int | None:
-    """Read volume via DLNA, falling back to SmartCenter when unavailable."""
+async def async_get_volume(host: str, port: int) -> int | None:
+    """Read the current DLNA volume (0-100), or None if unavailable."""
     value = await async_dmr_get(host, port, "GetVolume")
     if value is not None and value.isascii() and value.isdecimal():
         level = int(value)
         if 0 <= level <= 100:
             return level
-    if smartcenter is not None:
-        return await smartcenter()
     return None
 
 

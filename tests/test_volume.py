@@ -22,34 +22,18 @@ sys.modules[spec.name] = api
 spec.loader.exec_module(api)
 
 
-class VolumeFallbackTests(unittest.IsolatedAsyncioTestCase):
-    async def test_valid_dlna_volume_including_zero_keeps_existing_path(self):
+class DlnaVolumeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_valid_volume_including_zero(self):
         for value in ("0", "7", "100"):
-            fallback = AsyncMock(return_value=42)
-            with patch.object(api, "async_dmr_get", AsyncMock(return_value=value)):
-                self.assertEqual(
-                    await api.async_get_volume("tv", 2870, smartcenter=fallback),
-                    int(value),
-                )
-            fallback.assert_not_awaited()
+            with self.subTest(value=value):
+                with patch.object(api, "async_dmr_get", AsyncMock(return_value=value)):
+                    self.assertEqual(await api.async_get_volume("tv", 2870), int(value))
 
-    async def test_missing_or_invalid_dlna_volume_uses_fallback(self):
+    async def test_missing_or_invalid_volume_returns_none(self):
         for value in (None, "", "invalid", "-1", "101", "7.0"):
-            fallback = AsyncMock(return_value=7)
-            with patch.object(api, "async_dmr_get", AsyncMock(return_value=value)):
-                self.assertEqual(
-                    await api.async_get_volume("tv", 2870, smartcenter=fallback), 7
-                )
-            fallback.assert_awaited_once_with()
-
-    async def test_unavailable_on_both_paths_stays_unknown(self):
-        with patch.object(api, "async_dmr_get", AsyncMock(return_value=None)):
-            self.assertIsNone(
-                await api.async_get_volume(
-                    "tv", 2870, smartcenter=AsyncMock(return_value=None)
-                )
-            )
-            self.assertIsNone(await api.async_get_volume("tv", 2870))
+            with self.subTest(value=value):
+                with patch.object(api, "async_dmr_get", AsyncMock(return_value=value)):
+                    self.assertIsNone(await api.async_get_volume("tv", 2870))
 
 
 class SmartCenterTests(unittest.IsolatedAsyncioTestCase):
