@@ -269,9 +269,11 @@ absolute-volume adjustment fall back to this query using the existing event
 listener. Volume events also update the media player and its volume sensor.
 An HTTP success without a valid websocket reply leaves the reading unknown;
 it is never interpreted as volume zero. Requests are serialized and time out
-when the TV does not answer. A timed-out or cancelled query reconnects the
-event stream so a late reply cannot satisfy the next query. Mute readback still
-requires DLNA.
+when the TV does not answer. A timeout leaves the event websocket open so
+standby/power events and late volume replies can still be received. After a
+failed query the fallback pauses for five minutes, or until the websocket
+reconnects naturally. Cancellation also leaves the event stream open. Mute
+readback still requires DLNA.
 
 Verified on a Toshiba reporting chassis **MB181X**, firmware **2.85.2.1**:
 DLNA port 2870 timed out, while the SmartCenter query returned 0 and then 7

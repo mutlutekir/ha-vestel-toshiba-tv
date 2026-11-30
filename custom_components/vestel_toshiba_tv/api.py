@@ -14,6 +14,7 @@ from .const import (
     DIAL_APP_PATH,
     DMR_CONTROL_PATH,
     KEY_REPEAT_DELAY,
+    VOLUME_QUERY_COOLDOWN,
     VOLUME_QUERY_TIMEOUT,
 )
 
@@ -225,6 +226,7 @@ class TvEventListener:
         # Volume replies carry no request ID: allow only one pending query.
         self._volume_lock = asyncio.Lock()
         self._volume_answer: asyncio.Future[int | None] | None = None
+        self._volume_retry_at = 0.0
 
     async def run(self) -> None:
         """Listen until cancelled, reconnecting when the connection drops."""
@@ -234,6 +236,7 @@ class TvEventListener:
                 async with aiohttp.ClientSession(timeout=timeout) as session:
                     async with session.ws_connect(self._url, autoping=True) as ws:
                         self._ws = ws
+                        self._volume_retry_at = 0.0
                         _LOGGER.debug("TV websocket connected: %s", self._url)
                         async for msg in ws:
                             if msg.type == aiohttp.WSMsgType.TEXT:
@@ -265,9 +268,10 @@ class TvEventListener:
         before the HTTP response arrives. Never treat HTTP 200 as a value.
         """
         async with self._volume_lock:
-            if not self.connected:
+            loop = asyncio.get_running_loop()
+            if not self.connected or loop.time() < self._volume_retry_at:
                 return None
-            answer = asyncio.get_running_loop().create_future()
+            answer = loop.create_future()
             self._volume_answer = answer
             try:
                 async with asyncio.timeout(VOLUME_QUERY_TIMEOUT):
@@ -285,16 +289,17 @@ class TvEventListener:
                         ) as response:
                             await response.read()
                             if response.status not in (200, 201):
+                                self._volume_retry_at = loop.time() + VOLUME_QUERY_COOLDOWN
                                 return None
                     return await answer
-            except (TimeoutError, asyncio.CancelledError) as err:
-                # An uncorrelated late reply must not satisfy the next query.
-                await self.async_reconnect()
-                if isinstance(err, asyncio.CancelledError):
-                    raise
-                _LOGGER.debug("SmartCenter volume query timed out")
+            except TimeoutError:
+                # Keep listening for standby/power events and late volume replies.
+                # Unsupported firmware should not be queried on every poll.
+                self._volume_retry_at = loop.time() + VOLUME_QUERY_COOLDOWN
+                _LOGGER.debug("SmartCenter volume query timed out; pausing queries")
                 return None
             except (aiohttp.ClientError, OSError) as err:
+                self._volume_retry_at = loop.time() + VOLUME_QUERY_COOLDOWN
                 _LOGGER.debug("SmartCenter volume not readable: %s", err)
                 return None
             finally:

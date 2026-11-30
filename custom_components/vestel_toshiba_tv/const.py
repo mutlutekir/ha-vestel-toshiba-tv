@@ -46,6 +46,8 @@ DMR_CONTROL_PATH = "/RenderingControl/control"
 VOLUME_SET_ROUNDS = 3
 # HTTP query and websocket reply share this timeout.
 VOLUME_QUERY_TIMEOUT = 3.0  # seconds
+# Retry unsupported volume queries after five minutes or a websocket reconnect.
+VOLUME_QUERY_COOLDOWN = 300.0  # seconds
 
 # The TV pushes events over a websocket. In normal standby the TV stays on the
 # network (DIAL still says "running"); the only sign is "tv_status:1" here.

@@ -155,25 +155,83 @@ class SmartCenterTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await self.listener.async_get_volume(self.port))
         self.assertIsNone(self.listener._volume_answer)
 
-    async def test_timeout_reconnects_before_accepting_another_reply(self):
-        old_socket = self.server_ws
-        old_client_socket = self.listener._ws
+    async def test_timeout_keeps_socket_open_and_receives_standby(self):
+        socket = self.listener._ws
         self.replies = []
         with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
             self.assertIsNone(await self.listener.async_get_volume(self.port))
-        self.assertTrue(old_client_socket.closed)
+        self.assertIs(self.listener._ws, socket)
+        self.assertTrue(self.listener.connected)
+        await self.server_ws.send_str("tv_status:1")
+        async with asyncio.timeout(2):
+            while ("status", "1") not in self.events:
+                await asyncio.sleep(0.001)
+        self.assertIs(self.listener._ws, socket)
+
+    async def test_missing_reply_suppresses_queries_during_cooldown(self):
+        self.replies = []
+        with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
+            self.assertIsNone(await self.listener.async_get_volume(self.port))
+        self.assertGreater(
+            self.listener._volume_retry_at, asyncio.get_running_loop().time()
+        )
+        for _ in range(3):
+            self.assertIsNone(await self.listener.async_get_volume(self.port))
+        self.assertEqual(len(self.requests), 1)
+
+    async def test_cooldown_expiration_allows_retry(self):
+        self.replies = []
+        with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
+            self.assertIsNone(await self.listener.async_get_volume(self.port))
+        # Advance the deadline into the past without a five-minute test sleep.
+        self.listener._volume_retry_at = asyncio.get_running_loop().time() - 1
+        self.replies = ["<volume level='9'/>"]
+        self.assertEqual(await self.listener.async_get_volume(self.port), 9)
+        self.assertEqual(len(self.requests), 2)
+
+    async def test_natural_reconnect_allows_retry_before_cooldown_expires(self):
+        self.replies = []
+        with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
+            self.assertIsNone(await self.listener.async_get_volume(self.port))
+        old_socket = self.server_ws
+        await old_socket.close()
         async with asyncio.timeout(2):
             while not self.listener.connected or self.server_ws is old_socket:
                 await asyncio.sleep(0.001)
-        self.assertTrue(old_socket.closed)
-        self.assertIsNot(self.server_ws, old_socket)
-        self.replies = ["<volume level='9'/>"]
-        self.assertEqual(await self.listener.async_get_volume(self.port), 9)
+        self.assertEqual(self.listener._volume_retry_at, 0)
+        self.replies = ["<volume level='11'/>"]
+        self.assertEqual(await self.listener.async_get_volume(self.port), 11)
+
+    async def test_late_volume_event_applies_without_ending_cooldown(self):
+        self.replies = []
+        with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
+            self.assertIsNone(await self.listener.async_get_volume(self.port))
+        await self.server_ws.send_str("<volume level='12'/>")
+        async with asyncio.timeout(2):
+            while ("volume", "12") not in self.events:
+                await asyncio.sleep(0.001)
+        self.assertIsNone(await self.listener.async_get_volume(self.port))
+        self.assertEqual(len(self.requests), 1)
+        self.assertTrue(self.listener.connected)
+
+    async def test_queued_queries_respect_cooldown_after_first_timeout(self):
+        self.replies = []
+        with patch.object(api, "VOLUME_QUERY_TIMEOUT", 0.1):
+            results = await asyncio.gather(
+                self.listener.async_get_volume(self.port),
+                self.listener.async_get_volume(self.port),
+            )
+        self.assertEqual(results, [None, None])
+        self.assertEqual(len(self.requests), 1)
+        self.assertTrue(self.listener.connected)
 
     async def test_http_failure_leaves_no_waiter(self):
         self.status = 500
         self.assertIsNone(await self.listener.async_get_volume(self.port))
         self.assertIsNone(self.listener._volume_answer)
+        self.assertIsNone(await self.listener.async_get_volume(self.port))
+        self.assertEqual(len(self.requests), 1)
+        self.assertTrue(self.listener.connected)
 
     async def test_disconnected_listener_does_not_send_a_query(self):
         disconnected = api.TvEventListener(
@@ -200,6 +258,7 @@ class SmartCenterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.requests), 2)
 
     async def test_cancellation_cleans_up_and_propagates(self):
+        socket = self.listener._ws
         self.replies = []
         task = asyncio.create_task(self.listener.async_get_volume(self.port))
         await self.no_reply_requested.wait()
@@ -207,9 +266,9 @@ class SmartCenterTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await task
         self.assertIsNone(self.listener._volume_answer)
-        async with asyncio.timeout(2):
-            while not self.listener.connected:
-                await asyncio.sleep(0.001)
+        self.assertIs(self.listener._ws, socket)
+        self.assertTrue(self.listener.connected)
+        self.assertEqual(self.listener._volume_retry_at, 0)
         self.replies = ["<volume level='8'/>"]
         self.assertEqual(await self.listener.async_get_volume(self.port), 8)
 
