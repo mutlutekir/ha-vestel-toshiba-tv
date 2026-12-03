@@ -6,6 +6,7 @@
  *         @Dieghito72, built into this card so nothing else is needed.
  * layout: classic           the 3-column button grid of earlier versions.
  */
+
 const DOMAIN = "vestel_toshiba_tv";
 const REPEAT_DELAY = 400; // ms a key is held before it starts repeating
 const REPEAT_EVERY = 200; // ms between repeats while held
