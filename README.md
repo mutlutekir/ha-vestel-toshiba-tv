@@ -15,7 +15,8 @@
 <h3>
 <a href="#english">🇬🇧 English</a> | <a href="#türkçe-kılavuz">🇹🇷 Türkçe</a>
 </h3>
-<img width="431" height="915" alt="Ekran görüntüsü 2026-11-20 000345" src="https://github.com/user-attachments/assets/ab03b3dc-52c8-4840-9c52-7e20c4de9cb5" />
+<img width="206" height="465" alt="readme-kumanda-karti" src="https://github.com/user-attachments/assets/bd0318f5-2b29-4b7f-9d2a-9e913b010719" />
+
 
 
 </div>
@@ -36,7 +37,7 @@
 <li><strong>See what the TV is doing:</strong> the input shows whether the TV is on its broadcast or in YouTube or Netflix, and the TV is shown as <strong>off</strong> both in standby and when it is switched off completely.</li>
 <li><strong>Real volume and mute state</strong>, read from the TV, and an exact volume can be set (for example 15).</li>
 <li><strong>Sensors:</strong> <strong>Status</strong> (Off, TV broadcast, YouTube, Netflix) and <strong>Volume</strong> (0–100), ready for automations, history and dashboards.</li>
-<li><strong>Remote control:</strong> a dashboard card (with Netflix, YouTube and Internet keys), the <code>vestel_toshiba_tv.send_key</code> action and the Apple Home remote in Control Center.</li>
+<li><strong>Remote control:</strong> a remote-style dashboard card (round d-pad, a volume slider with the real volume, TV/YouTube/Netflix keys), the <code>vestel_toshiba_tv.send_key</code> action and the Apple Home remote in Control Center.</li>
 <li><strong>Apple Home and Siri:</strong> Volume up/down and Next/Previous channel buttons, plus optional shortcut inputs so Siri can change volume and channel.</li>
 </ul>
 
@@ -75,8 +76,10 @@
 <h3>📱 Dashboard Card Setup</h3>
 <pre><code class="language-yaml">type: custom:vestel-toshiba-tv-card
 entity: media_player.vestel_toshiba_tv
-title: SmartCenter TV Kumandası
 </code></pre>
+<p>The card looks like a TV remote: Power, Internet and Source; Back, Home and Menu; a round d-pad with OK; volume keys and a volume slider that shows the TV's real volume; channel keys; TV, YouTube and Netflix; and the number pad. The power key turns red while the TV is on, and the open input and mute are highlighted. Hold the arrow, volume or channel keys to repeat them.</p>
+<p>Options: <code>title</code> (the TV's name by default; <code>title: ""</code> hides it) and <code>layout: classic</code> for the 3-column grid of earlier versions (with Play and Stop keys).</p>
+<p>The layout is based on the universal-remote-card setup shared by <a href="https://github.com/Dieghito72">@Dieghito72</a>, built into the card so nothing else needs to be installed.</p>
 <p>The card is served by the integration and added to the dashboard resources automatically (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript module). If your resources are managed in YAML, add that URL yourself. Versions up to 1.1.x copied the card to <code>config/www</code>; that copy is no longer used and can be deleted.</p>
 
 <h3>🛠️ Automations</h3>
@@ -149,7 +152,7 @@ title: SmartCenter TV Kumandası
 <li><strong>TV'nin ne yaptığını görme:</strong> Giriş, TV'nin yayında mı yoksa YouTube'da ya da Netflix'te mi olduğunu gösterir; TV hem bekleme modunda hem de tamamen kapatıldığında <strong>kapalı</strong> görünür.</li>
 <li><strong>Gerçek ses seviyesi ve sessiz durumu</strong> TV'den okunur; ses tam bir seviyeye (ör. 15) ayarlanabilir.</li>
 <li><strong>Sensörler:</strong> <strong>Durum</strong> (Kapalı, TV yayını, YouTube, Netflix) ve <strong>Ses seviyesi</strong> (0–100); otomasyonlarda, geçmişte ve dashboard'larda kullanılabilir.</li>
-<li><strong>Kumanda:</strong> Dashboard kartı (Netflix, YouTube ve İnternet tuşlarıyla), <code>vestel_toshiba_tv.send_key</code> eylemi ve Denetim Merkezi'ndeki Apple Home kumandası.</li>
+<li><strong>Kumanda:</strong> Kumanda görünümlü dashboard kartı (yuvarlak yön tuşları, gerçek ses seviyesini gösteren ses çubuğu, TV/YouTube/Netflix tuşları), <code>vestel_toshiba_tv.send_key</code> eylemi ve Denetim Merkezi'ndeki Apple Home kumandası.</li>
 <li><strong>Apple Home ve Siri:</strong> Ses artır/azalt ve Sonraki/Önceki kanal düğmeleri; ayrıca Siri'nin ses ve kanal değiştirebilmesi için isteğe bağlı kısayol girişleri.</li>
 </ul>
 
@@ -188,8 +191,10 @@ title: SmartCenter TV Kumandası
 <h3>📱 Dashboard (Kumanda) Kurulumu</h3>
 <pre><code class="language-yaml">type: custom:vestel-toshiba-tv-card
 entity: media_player.vestel_toshiba_tv
-title: SmartCenter TV Kumandası
 </code></pre>
+<p>Kart bir TV kumandası gibi görünür: Güç, İnternet ve Kaynak; Geri, Ana sayfa ve Menü; ortasında OK olan yuvarlak yön tuşları; ses tuşları ve TV'nin gerçek ses seviyesini gösteren ses çubuğu; kanal tuşları; TV, YouTube ve Netflix; ve rakam tuşları. TV açıkken güç tuşu kırmızı olur, açık olan giriş ve sessiz durumu vurgulanır. Yön, ses ve kanal tuşlarını basılı tutunca tekrarlar.</p>
+<p>Seçenekler: <code>title</code> (varsayılan olarak TV'nin adı; <code>title: ""</code> başlığı gizler) ve önceki sürümlerin 3 sütunlu düzeni için <code>layout: classic</code> (Oynat ve Durdur tuşlarıyla).</p>
+<p>Düzen, <a href="https://github.com/Dieghito72">@Dieghito72</a>'nin paylaştığı universal-remote-card ayarına dayanır; ek bir kart kurmaya gerek kalmasın diye karta gömülmüştür.</p>
 <p>Kart entegrasyon tarafından sunulur ve dashboard kaynaklarına kendiliğinden eklenir (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript modülü). Kaynaklarınızı YAML ile yönetiyorsanız bu adresi kendiniz ekleyin. 1.1.x sürümlerinin <code>config/www</code> klasörüne kopyaladığı kart artık kullanılmaz, silebilirsiniz.</p>
 
 <h3>🛠️ Otomasyonlar</h3>
@@ -237,7 +242,7 @@ title: SmartCenter TV Kumandası
 </ol>
 <p>Sahnelere "sesi aç" gibi adlar vermeyin; Siri bunu kendi ses komutu sanabilir.</p>
 <p><strong>Sahnesiz yöntem (Siri için):</strong> HomeKit, Siri'ye TV'lerde ses ve kanal kontrolü vermez, yalnızca giriş değiştirmeye izin verir. <strong>Yapılandır</strong> ekranında <strong>TV girişlerine ses ve kanal kısayollarını ekle</strong> seçeneğini açın: Ses artır, Ses azalt, Sonraki kanal ve Önceki kanal Apple Home'da TV'nin giriş listesine eklenir; birini seçmek (ya da "Hey Siri, Salon TV'yi Sonraki kanal'a geçir") o işlemi yapar. Ardından gerçek giriş yeniden gösterilir, böylece aynı kısayol tekrar seçilebilir. Kanal kısayolları, Netflix/YouTube açıksa önce onu kapatıp yayına döner. Seçenek varsayılan olarak kapalıdır.</p>
-<p><strong>Gerçek ses ve açık/kapalı durumu:</strong> Ses seviyesi ve sessiz durumu TV'nin dahili DLNA oynatıcısından (port 2870) okunur; Home Assistant bunları gösterir ve sesi tam bir seviyeye getirebilir (TV doğrudan ses komutunu uygulamadığı için seviyeye ulaşana kadar ses tuşlarına basar). Normal bekleme modunu TV kendi olay websocket'inden (port 7681) bildirir; tamamen kapatılan TV ise ağdan düşer. İkisi de <strong>kapalı</strong> görünür. Netflix veya YouTube açıkken giriş olarak o uygulama görünür.</p>
+<p><strong>Gerçek ses ve açık/kapalı durumu:</strong> Ses seviyesi ve sessiz durumu TV'nin dahili DLNA oynatıcısından (port 2870) okunur. Desteklenen TV'lerde DLNA kullanılamadığında ses seviyesi SmartCenter HTTP/websocket sorgusuyla okunur; sessiz durumu için yine DLNA gerekir. Home Assistant bunları gösterir ve sesi tam bir seviyeye getirebilir (TV doğrudan ses komutunu uygulamadığı için seviyeye ulaşana kadar ses tuşlarına basar). Normal bekleme modunu TV kendi olay websocket'inden (port 7681) bildirir; tamamen kapatılan TV ise ağdan düşer. İkisi de <strong>kapalı</strong> görünür. Netflix veya YouTube açıkken giriş olarak o uygulama görünür.</p>
 
 <h4>Notlar</h4>
 <ul>
@@ -249,4 +254,5 @@ title: SmartCenter TV Kumandası
 <h3>❤️ Geliştirici</h3>
 <ul>
 <li><strong>Geliştirici:</strong> Mutlu Tekir</li>
+<li><strong>Katkıda bulunanlar:</strong> <a href="https://github.com/Dieghito72">Dieghito72</a> (SmartCenter ses okuma, kumanda kartı düzeni), <a href="https://github.com/davidbagar">davidbagar</a> (bekleme modu hata bildirimi ve testleri)</li>
 </ul>
