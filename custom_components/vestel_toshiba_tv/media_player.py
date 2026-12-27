@@ -119,7 +119,9 @@ async def async_setup_entry(
         )
     }
     platform.async_register_entity_service(
-        "send_text", text_schema, "async_send_text"
+        "send_text",
+        {**text_schema, vol.Optional("open_browser", default=False): cv.boolean},
+        "async_send_text",
     )
     platform.async_register_entity_service(
         "open_web",
@@ -157,6 +159,9 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
         self._reachable: bool | None = None
         self._offline_since: float | None = None
         self._text_lock = asyncio.Lock()
+        # Last browser / on-screen keyboard state reported by the TV
+        self._browser_open = False
+        self._keyboard_open = False
         self._browser_opened = asyncio.Event()
         self._keyboard_opened = asyncio.Event()
         self._keyboard_closed = asyncio.Event()
@@ -246,10 +251,12 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
                 self.async_write_ha_state()
             return
         if kind == "browser":
+            self._browser_open = value == "1"
             if value == "1":
                 self._browser_opened.set()
             return
         if kind == "keyboard":
+            self._keyboard_open = value == "1"
             if value == "1":
                 self._keyboard_opened.set()
             else:
@@ -257,6 +264,8 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
             return
         if kind == "status":
             standby = value == "1"
+            if standby:
+                self._browser_open = self._keyboard_open = False
         elif kind == "state":
             standby = False  # the TV reports its state only while in use
         else:
@@ -565,13 +574,45 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
 
     # ── Extra: type text ───────────────────────────────────────────────
 
-    async def async_send_text(self, text: str) -> None:
-        """Type text into the field that has the focus on the TV."""
+    async def async_send_text(self, text: str, open_browser: bool = False) -> None:
+        """Type text into the field that has the focus on the TV.
+
+        With open_browser, the browser is opened first when nothing on the TV
+        can take the text; the text then goes into Google's search box.
+        """
         if any(ord(char) < 32 and char != "\b" for char in text):
             raise ServiceValidationError("The text must be a single line")
         # One text at a time, so the letters of two calls do not mix
         async with self._text_lock:
+            if open_browser and not await self._async_can_type():
+                await self._async_open_browser()
             await self._async_type(text)
+
+    async def _async_can_type(self) -> bool:
+        """True while the browser, the TV's keyboard or an app is open."""
+        if self._listener.connected and (self._browser_open or self._keyboard_open):
+            return True
+        for app, origin in DIAL_APPS.values():
+            if (
+                await async_get_app_state(self._host, self._port, app, origin)
+                == "running"
+            ):
+                return True
+        return False
+
+    async def _async_open_browser(self) -> None:
+        """Open the TV's browser; it starts on Google, in the search box."""
+        if self._attr_state == MediaPlayerState.OFF:
+            raise HomeAssistantError("The TV is off")
+        self._browser_opened.clear()
+        await self._send_key(KEY_CODES["internet"])
+        await self._async_wait_tv(
+            self._browser_opened,
+            BROWSER_OPEN_TIMEOUT,
+            BROWSER_BLIND_DELAY,
+            "The TV did not open its browser",
+        )
+        await asyncio.sleep(BROWSER_LOAD_DELAY)
 
     async def async_open_web(self, text: str, search: bool = False) -> None:
         """Open a link in the TV's browser, or search Google for other text.
@@ -583,18 +624,8 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
             raise ServiceValidationError("The text is empty")
         if any(ord(char) < 32 for char in text):
             raise ServiceValidationError("The text must be a single line")
-        if self._attr_state == MediaPlayerState.OFF:
-            raise HomeAssistantError("The TV is off")
         async with self._text_lock:
-            self._browser_opened.clear()
-            await self._send_key(KEY_CODES["internet"])
-            await self._async_wait_tv(
-                self._browser_opened,
-                BROWSER_OPEN_TIMEOUT,
-                BROWSER_BLIND_DELAY,
-                "The TV did not open its browser",
-            )
-            await asyncio.sleep(BROWSER_LOAD_DELAY)
+            await self._async_open_browser()
             if not search and is_link(text):
                 await self._async_type_address(text)
                 return

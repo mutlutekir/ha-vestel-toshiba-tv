@@ -229,8 +229,10 @@ class VestelToshibaTVCard extends HTMLElement {
     search.addEventListener("click", () => run("open_web", { search: true }));
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      // A link is opened in the browser; other text goes to the selected field
-      run(LINK_RE.test(input.value.trim()) ? "open_web" : "send_text");
+      // A link is opened in the browser; other text goes to the selected field,
+      // or into the browser when nothing on the TV can take it
+      if (LINK_RE.test(input.value.trim())) run("open_web");
+      else run("send_text", { open_browser: true });
     });
   }
 

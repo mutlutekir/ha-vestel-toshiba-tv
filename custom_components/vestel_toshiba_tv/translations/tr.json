@@ -105,6 +105,10 @@
         "text": {
           "name": "Metin",
           "description": "Yazılacak metin (tek satır, en fazla 200 karakter)."
+        },
+        "open_browser": {
+          "name": "Gerekirse tarayıcıyı aç",
+          "description": "TV'de tarayıcı, uygulama ya da klavye açık değilse önce tarayıcıyı açar ve Google'ın arama kutusuna yazar."
         }
       }
     },

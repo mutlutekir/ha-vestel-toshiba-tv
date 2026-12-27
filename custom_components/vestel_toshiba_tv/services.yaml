@@ -13,6 +13,12 @@ send_text:
       example: "home assistant"
       selector:
         text:
+    open_browser:
+      name: Open the browser if needed
+      description: "If no browser, app or keyboard is open on the TV, open the browser first and type into Google's search box."
+      default: false
+      selector:
+        boolean:
 
 open_web:
   name: Open link or search
