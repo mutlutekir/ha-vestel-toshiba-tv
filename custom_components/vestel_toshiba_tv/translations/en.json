@@ -84,6 +84,26 @@
     }
   },
   "services": {
+    "open_web": {
+      "name": "Open link or search",
+      "description": "Opens a link in the TV's browser. Any other text is searched on Google.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "Link or search text (one line, up to 200 characters)."
+        }
+      }
+    },
+    "send_text": {
+      "name": "Send text",
+      "description": "Types text into the field that has the focus on the TV, e.g. in the TV's browser.",
+      "fields": {
+        "text": {
+          "name": "Text",
+          "description": "Text to type (one line, up to 200 characters)."
+        }
+      }
+    },
     "send_key": {
       "name": "Send key",
       "description": "Sends a named remote control key to a Vestel/Toshiba TV.",

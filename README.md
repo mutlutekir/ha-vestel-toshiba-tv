@@ -83,6 +83,7 @@ entity: media_player.vestel_toshiba_tv
 <p>The card is served by the integration and added to the dashboard resources automatically (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript module). If your resources are managed in YAML, add that URL yourself. Versions up to 1.1.x copied the card to <code>config/www</code>; that copy is no longer used and can be deleted.</p>
 
 <h3>🛠️ Automations</h3>
+<p><strong>Typing on the TV:</strong> open a text field on the TV (for example in its browser), choose the remote style with the text box (<code>layout: keyboard</code>), type on your computer or phone and press Enter. The <code>vestel_toshiba_tv.send_text</code> action does the same. The magnifier button (<code>vestel_toshiba_tv.open_web</code>) opens the TV's browser: a link is opened directly, any other text is searched on Google. Tested on an MB180 TV; some models accept the text but do not type it. On those, keep the default remote, which has no text box.</p>
 <p>You can use the <code>vestel_toshiba_tv.send_key</code> action in your automations; target the TV entity and pick one of these keys:</p>
 <pre><code class="language-text">power, mute, volume_up, volume_down, channel_up, channel_down, up, down, left, right, ok, back, home, menu, exit, source, internet, favorites, play, stop, 0-9
 </code></pre>
@@ -198,6 +199,7 @@ entity: media_player.vestel_toshiba_tv
 <p>Kart entegrasyon tarafından sunulur ve dashboard kaynaklarına kendiliğinden eklenir (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript modülü). Kaynaklarınızı YAML ile yönetiyorsanız bu adresi kendiniz ekleyin. 1.1.x sürümlerinin <code>config/www</code> klasörüne kopyaladığı kart artık kullanılmaz, silebilirsiniz.</p>
 
 <h3>🛠️ Otomasyonlar</h3>
+<p><strong>TV'ye yazı yazma:</strong> TV'de bir yazı kutusu açın (örneğin tarayıcıda), kartta yazı kutulu kumanda stilini (<code>layout: keyboard</code>) seçin, bilgisayar veya telefonda kutuya yazıp Enter'a basın. <code>vestel_toshiba_tv.send_text</code> eylemi de aynı işi yapar. Büyüteç düğmesi (<code>vestel_toshiba_tv.open_web</code>) TV'nin tarayıcısını açar: link yazarsanız siteyi doğrudan açar, başka bir metni Google'da arar. MB180 modelinde denendi; bazı modeller yazıyı kabul edip ekrana yazmayabilir. Onlarda yazı kutusu olmayan varsayılan kumandayı kullanın.</p>
 <p><code>vestel_toshiba_tv.send_key</code> eylemini otomasyonlarınızda kullanabilirsiniz; hedef olarak TV'yi seçip şu tuşlardan birini verin:</p>
 <pre><code class="language-text">power, mute, volume_up, volume_down, channel_up, channel_down, up, down, left, right, ok, back, home, menu, exit, source, internet, favorites, play, stop, 0-9
 </code></pre>

@@ -28,14 +28,22 @@ import voluptuous as vol
 
 from .api import (
     TvEventListener,
+    async_click,
     async_get_app_state,
     async_get_mute,
     async_get_volume,
     async_launch_app,
+    async_send_text,
     async_stop_app,
+    is_link,
+    TvConnectionError,
 )
 from .const import (
+    ADDRESS_BAR_MOVES,
     APP_CLOSE_DELAY,
+    BROWSER_BLIND_DELAY,
+    BROWSER_LOAD_DELAY,
+    BROWSER_OPEN_TIMEOUT,
     CHANNEL_KEYS,
     CONF_SHORTCUT_SOURCES,
     DATA_TV_ENTITY,
@@ -47,9 +55,15 @@ from .const import (
     HOMEKIT_KEY_MAP,
     HOMEKIT_REMOTE_EVENT,
     KEY_CODES,
+    KEYBOARD_CONFIRM_KEYS,
+    KEYBOARD_KEY_DELAY,
+    KEYBOARD_SETTLE_DELAY,
+    KEYBOARD_TIMEOUT,
     LONG_OFFLINE,
+    MAX_TEXT_LENGTH,
     POWER_CONFIRM_TIMEOUT,
     POWER_RETRY_DELAY,
+    SEARCH_SUBMIT_DELAY,
     SHORTCUT_SOURCES,
     SIGNAL_OPTIONS_UPDATED,
     SIGNAL_TV_ENTITY,
@@ -99,6 +113,17 @@ async def async_setup_entry(
     platform.async_register_entity_service(
         "send_key", {vol.Required("key"): cv.string}, "async_send_key"
     )
+    text_schema = {
+        vol.Required("text"): vol.All(
+            cv.string, vol.Length(min=1, max=MAX_TEXT_LENGTH)
+        )
+    }
+    platform.async_register_entity_service(
+        "send_text", text_schema, "async_send_text"
+    )
+    platform.async_register_entity_service(
+        "open_web", text_schema, "async_open_web"
+    )
 
 
 class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
@@ -129,6 +154,10 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
         self._standby = False
         self._reachable: bool | None = None
         self._offline_since: float | None = None
+        self._text_lock = asyncio.Lock()
+        self._browser_opened = asyncio.Event()
+        self._keyboard_opened = asyncio.Event()
+        self._keyboard_closed = asyncio.Event()
         # Set while a power key press waits for the TV's websocket answer
         self._power_answer: asyncio.Future[bool] | None = None
         self._listener = TvEventListener(
@@ -213,6 +242,16 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
             self._attr_volume_level = int(value) / 100
             if self.hass is not None:
                 self.async_write_ha_state()
+            return
+        if kind == "browser":
+            if value == "1":
+                self._browser_opened.set()
+            return
+        if kind == "keyboard":
+            if value == "1":
+                self._keyboard_opened.set()
+            else:
+                self._keyboard_closed.set()
             return
         if kind == "status":
             standby = value == "1"
@@ -521,6 +560,93 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
         if closed:
             await asyncio.sleep(APP_CLOSE_DELAY)
         return closed
+
+    # ── Extra: type text ───────────────────────────────────────────────
+
+    async def async_send_text(self, text: str) -> None:
+        """Type text into the field that has the focus on the TV."""
+        if any(ord(char) < 32 and char != "\b" for char in text):
+            raise ServiceValidationError("The text must be a single line")
+        # One text at a time, so the letters of two calls do not mix
+        async with self._text_lock:
+            await self._async_type(text)
+
+    async def async_open_web(self, text: str) -> None:
+        """Open a link in the TV's browser, or search Google for other text."""
+        text = text.strip()
+        if not text:
+            raise ServiceValidationError("The text is empty")
+        if any(ord(char) < 32 for char in text):
+            raise ServiceValidationError("The text must be a single line")
+        if self._attr_state == MediaPlayerState.OFF:
+            raise HomeAssistantError("The TV is off")
+        async with self._text_lock:
+            self._browser_opened.clear()
+            await self._send_key(KEY_CODES["internet"])
+            await self._async_wait_tv(
+                self._browser_opened,
+                BROWSER_OPEN_TIMEOUT,
+                BROWSER_BLIND_DELAY,
+                "The TV did not open its browser",
+            )
+            await asyncio.sleep(BROWSER_LOAD_DELAY)
+            if is_link(text):
+                await self._async_type_address(text)
+                return
+            # The cursor is already in Google's search box
+            await self._async_type(text)
+            await asyncio.sleep(SEARCH_SUBMIT_DELAY)
+            await self._send_key(KEY_CODES["ok"])
+
+    async def _async_type_address(self, link: str) -> None:
+        """Type a link into the open browser's address bar and confirm it."""
+        try:
+            await async_click(self._host, self._port, ADDRESS_BAR_MOVES)
+        except TvConnectionError as err:
+            raise HomeAssistantError(str(err)) from err
+        await asyncio.sleep(KEYBOARD_SETTLE_DELAY)
+        self._keyboard_opened.clear()
+        await self._send_key(KEY_CODES["ok"])
+        await self._async_wait_tv(
+            self._keyboard_opened,
+            KEYBOARD_TIMEOUT,
+            KEYBOARD_SETTLE_DELAY,
+            "The TV did not open its keyboard for the address bar",
+        )
+        await asyncio.sleep(KEYBOARD_SETTLE_DELAY)
+        await self._async_type(link)
+        await asyncio.sleep(KEYBOARD_SETTLE_DELAY)
+        for key, count in KEYBOARD_CONFIRM_KEYS:
+            for _ in range(count):
+                await self._send_key(KEY_CODES[key])
+                await asyncio.sleep(KEYBOARD_KEY_DELAY)
+        self._keyboard_closed.clear()
+        await self._send_key(KEY_CODES["ok"])
+        await self._async_wait_tv(
+            self._keyboard_closed,
+            KEYBOARD_TIMEOUT,
+            0,
+            "The TV did not confirm the link",
+        )
+
+    async def _async_wait_tv(
+        self, event: asyncio.Event, timeout: float, blind_delay: float, error: str
+    ) -> None:
+        """Wait for the TV's websocket event; without a websocket, just wait."""
+        if not self._listener.connected:
+            await asyncio.sleep(blind_delay)
+            return
+        try:
+            async with asyncio.timeout(timeout):
+                await event.wait()
+        except TimeoutError as err:
+            raise HomeAssistantError(error) from err
+
+    async def _async_type(self, text: str) -> None:
+        try:
+            await async_send_text(self._host, self._port, text)
+        except TvConnectionError as err:
+            raise HomeAssistantError(str(err)) from err
 
     # ── Extra: send key by name ────────────────────────────────────────
 

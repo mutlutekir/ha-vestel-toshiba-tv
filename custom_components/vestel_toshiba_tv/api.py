@@ -14,6 +14,7 @@ from .const import (
     DIAL_APP_PATH,
     DMR_CONTROL_PATH,
     KEY_REPEAT_DELAY,
+    TEXT_CHAR_DELAY,
     VOLUME_QUERY_COOLDOWN,
     VOLUME_QUERY_TIMEOUT,
 )
@@ -57,6 +58,72 @@ async def async_send_keys(host: str, port: int, codes: Sequence[int]) -> None:
         if index:
             await asyncio.sleep(KEY_REPEAT_DELAY)
         await async_send_key(host, port, code)
+
+
+_LINK_RE = re.compile(
+    r"https?://\S+|(?:[\w-]+\.)+[^\W\d_]{2,}(?::\d+)?(?:[/?#]\S*)?"
+    r"|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:/\S*)?",
+    re.IGNORECASE,
+)
+
+
+def is_link(text: str) -> bool:
+    """True for a web address (with or without https://), False for a search."""
+    return _LINK_RE.fullmatch(text.strip()) is not None
+
+
+async def async_send_text(host: str, port: int, text: str) -> None:
+    """Type text into the field that has the focus on the TV.
+
+    The TV takes one character (its Unicode code point) per request; "\b"
+    deletes the last character. Raises TvConnectionError if the TV cannot be
+    reached or refuses a character.
+    """
+    for index, char in enumerate(text):
+        if index:
+            await asyncio.sleep(TEXT_CHAR_DELAY)
+        # The text itself is never logged: it may be a password
+        await _async_post_input(
+            host,
+            port,
+            f"<?xml version='1.0' ?><keyboard><key value='{ord(char)}'/></keyboard>",
+        )
+
+
+async def async_click(
+    host: str, port: int, moves: Sequence[tuple[int, int, int]]
+) -> None:
+    """Move the TV's pointer by (dx, dy, times) steps, then click."""
+    steps = [(dx, dy, 0) for dx, dy, times in moves for _ in range(times)]
+    for dx, dy, button in (*steps, (0, 0, 1), (0, 0, 0)):
+        await _async_post_input(
+            host,
+            port,
+            f"<?xml version='1.0'?><mouseevent><event_data dx='{dx:.1f}' "
+            f"dy='{dy:.1f}' button='{button}'/></mouseevent>",
+        )
+
+
+async def _async_post_input(host: str, port: int, payload: str) -> None:
+    """Send keyboard or pointer input the way the TV's phone app does."""
+    try:
+        connector = aiohttp.TCPConnector(force_close=True)
+        async with aiohttp.ClientSession(connector=connector) as session:
+            async with session.post(
+                f"http://{host}:{port}{DIAL_APP_PATH}",
+                data=payload,
+                headers={
+                    "application_name": "tv smart centre",
+                    "Content-Type": "text/plain; charset=ISO-8859-1",
+                    "Connection": "close",
+                },
+                timeout=aiohttp.ClientTimeout(total=3),
+            ) as resp:
+                status = resp.status
+    except (aiohttp.ClientError, TimeoutError, OSError) as err:
+        raise TvConnectionError(f"Could not send input to {host}: {err}") from err
+    if status >= 400:
+        raise TvConnectionError(f"{host} refused the input (HTTP {status})")
 
 
 async def async_send_key_repeated(
@@ -203,7 +270,8 @@ class TvEventListener:
     """Keeps a websocket to the TV open and reports its events.
 
     on_event is called with ("status", "1"), ("status", "0") or
-    ("state", "<value>") or ("volume", "<level>").
+    ("state", "<value>"), ("volume", "<level>") ("browser", "0" / "1")
+    or ("keyboard", "0" / "1") for the on-screen keyboard.
     """
 
     def __init__(
@@ -309,6 +377,14 @@ class TvEventListener:
 
     def _handle(self, text: str) -> None:
         _LOGGER.debug("TV websocket event: %s", text)
+        browser = re.search(r"<open_browser_status\s+value=['\"]([01])['\"]", text)
+        if browser is not None:
+            self._on_event("browser", browser.group(1))
+            return
+        keyboard = re.search(r"keyboard_open_status:([01])", text)
+        if keyboard is not None:
+            self._on_event("keyboard", keyboard.group(1))
+            return
         if text.lstrip().startswith("<volume"):
             try:
                 element = ET.fromstring(text)

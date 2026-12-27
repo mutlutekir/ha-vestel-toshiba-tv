@@ -69,6 +69,30 @@ LONG_OFFLINE = 600  # seconds
 # Pause between repeated key presses so the TV does not drop any (seconds)
 KEY_REPEAT_DELAY = 0.3
 
+# Text goes to the TV one character per request; pause between them (s)
+TEXT_CHAR_DELAY = 0.1
+MAX_TEXT_LENGTH = 200
+
+# Web search: the "internet" key opens the TV's browser on Google with the
+# cursor in the search box. The TV reports the open browser on its websocket;
+# the page then needs a moment to load. (seconds)
+BROWSER_OPEN_TIMEOUT = 12.0
+BROWSER_LOAD_DELAY = 5.0
+# Without a websocket: wait this long for the browser to open
+BROWSER_BLIND_DELAY = 4.0
+# Pause between the last letter and OK, which starts the search
+SEARCH_SUBMIT_DELAY = 0.7
+
+# Opening a link: the arrow keys cannot leave Google's search box, so the
+# pointer clicks the browser's address bar. OK then opens the TV's on-screen
+# keyboard, which takes the text; its confirm key is in the bottom right
+# corner. Found on an MB180 TV. Moves are (dx, dy, times).
+ADDRESS_BAR_MOVES = ((-40, -30, 50), (30, 0, 25), (0, 25, 1))
+KEYBOARD_CONFIRM_KEYS = (("down", 6), ("right", 14))
+KEYBOARD_KEY_DELAY = 0.2  # seconds
+KEYBOARD_TIMEOUT = 4.0  # seconds
+KEYBOARD_SETTLE_DELAY = 1.0  # seconds
+
 # Key codes
 KEY_CODES = {
     "power":        1012,

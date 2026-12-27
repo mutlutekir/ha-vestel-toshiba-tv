@@ -84,6 +84,26 @@
     }
   },
   "services": {
+    "open_web": {
+      "name": "TV'de Aç veya Ara",
+      "description": "Linki TV'nin tarayıcısında açar. Link olmayan metni Google'da arar.",
+      "fields": {
+        "text": {
+          "name": "Metin",
+          "description": "Link ya da aranacak metin (tek satır, en fazla 200 karakter)."
+        }
+      }
+    },
+    "send_text": {
+      "name": "TV'ye Yazı Gönder",
+      "description": "TV'de seçili olan yazı kutusuna metin yazar, örneğin TV'nin internet tarayıcısında.",
+      "fields": {
+        "text": {
+          "name": "Metin",
+          "description": "Yazılacak metin (tek satır, en fazla 200 karakter)."
+        }
+      }
+    },
     "send_key": {
       "name": "TV Tuş Gönder",
       "description": "Vestel/Toshiba TV'ye adlandırılmış bir tuş kodu gönderir.",

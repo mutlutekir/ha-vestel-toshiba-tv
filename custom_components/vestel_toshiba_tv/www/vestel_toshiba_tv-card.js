@@ -4,6 +4,8 @@
  * layout: remote (default)  round d-pad, volume slider and live TV state.
  *         The layout follows the universal-remote-card setup shared by
  *         @Dieghito72, built into this card so nothing else is needed.
+ * layout: keyboard          the remote plus a text box: types on the TV, opens
+ *         links and searches. Only for TVs that accept text over the network.
  * layout: classic           the 3-column button grid of earlier versions.
  */
 
@@ -12,7 +14,7 @@ const REPEAT_DELAY = 400; // ms a key is held before it starts repeating
 const REPEAT_EVERY = 200; // ms between repeats while held
 const OFF_STATES = ["off", "standby", "unavailable", "unknown"];
 
-// Remote layout, row by row. "dpad" and "slider" are drawn separately.
+// Remote layout, row by row; "text" is only shown with layout: keyboard. "dpad", "text" and "slider" are drawn separately.
 const REMOTE_ROWS = [
   [
     { power: true, icon: "mdi:power", label: "Power" },
@@ -25,6 +27,7 @@ const REMOTE_ROWS = [
     { key: "menu", icon: "mdi:menu", label: "Menu" },
   ],
   "dpad",
+  "text",
   [
     { key: "volume_down", icon: "mdi:volume-minus", label: "Volume down", repeat: true },
     { key: "mute", icon: "mdi:volume-mute", label: "Mute" },
@@ -116,6 +119,7 @@ class VestelToshibaTVCard extends HTMLElement {
     }
     this._config = config;
     this._classic = config.layout === "classic";
+    this._keyboard = config.layout === "keyboard";
     this._render();
     this._update();
   }
@@ -167,7 +171,8 @@ class VestelToshibaTVCard extends HTMLElement {
       this._renderRemote();
     }
     const root = this.shadowRoot;
-    root.querySelectorAll("button").forEach((el) => {
+    this._bindText(root.querySelector(".text"));
+    root.querySelectorAll("button:not(.text button)").forEach((el) => {
       const fire = () => {
         if (el.dataset.power) this._togglePower();
         else if (el.dataset.source) this._selectSource(el.dataset.source);
@@ -191,6 +196,47 @@ class VestelToshibaTVCard extends HTMLElement {
         this._setVolume(Number(slider.value));
       });
     }
+  }
+
+  // Text typed here goes to the field that has the focus on the TV
+  _bindText(form) {
+    if (!form) return;
+    const input = form.querySelector(".text-input");
+    const submit = form.querySelector("[data-submit]");
+    // Keep Home Assistant's keyboard shortcuts away from the text
+    input.addEventListener("keydown", (ev) => ev.stopPropagation());
+    form.querySelector("[data-erase]").addEventListener("click", () => {
+      this._sendText("\b").catch(() => {});
+    });
+    const search = form.querySelector("[data-search]");
+    const run = async (service) => {
+      const text = input.value;
+      if (!text || submit.disabled) return;
+      submit.disabled = search.disabled = true;
+      try {
+        await this._sendText(text, service);
+        // Keep anything typed while the text was being sent
+        if (input.value === text) input.value = "";
+      } catch (err) {
+        // Home Assistant shows the error; the text stays for another try
+      } finally {
+        submit.disabled = search.disabled = false;
+      }
+    };
+    search.addEventListener("click", () => run("open_web"));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      run("send_text");
+    });
+  }
+
+  async _sendText(text, service = "send_text") {
+    if (!this._hass) throw new Error("Not connected");
+    this._haptic();
+    await this._hass.callService(DOMAIN, service, {
+      entity_id: this._config.entity,
+      text,
+    });
   }
 
   // Tap: one key press on release. Hold: repeats until released.
@@ -230,6 +276,7 @@ class VestelToshibaTVCard extends HTMLElement {
 
   _renderRemote() {
     let rows = "";
+    const tr = (navigator.language || "").startsWith("tr");
     for (const row of REMOTE_ROWS) {
       if (row === "dpad") {
         rows += `
@@ -237,6 +284,27 @@ class VestelToshibaTVCard extends HTMLElement {
             ${DPAD.map((b) => buttonHtml({ ...b, repeat: true }, `pad ${b.cls}`)).join("")}
             <button class="ok" data-key="ok" aria-label="OK" title="OK">OK</button>
           </div>`;
+      } else if (row === "text") {
+        if (!this._keyboard) continue;
+        rows += `
+          <form class="text" autocomplete="off">
+            <input class="text-input" type="text" maxlength="200" enterkeyhint="send"
+                   autocapitalize="off" autocorrect="off" spellcheck="false"
+                   placeholder="${tr ? "TV'ye yaz…" : "Type on the TV…"}"
+                   aria-label="${tr ? "TV'ye yazı gönder" : "Send text to the TV"}">
+            <button class="btn" type="button" data-erase
+                    aria-label="${tr ? "TV'de sil" : "Delete on the TV"}" title="${tr ? "TV'de sil" : "Delete on the TV"}">
+              <ha-icon icon="mdi:backspace-outline"></ha-icon>
+            </button>
+            <button class="btn" type="button" data-search
+                    aria-label="${tr ? "TV'de aç veya ara" : "Open or search on the TV"}" title="${tr ? "TV'de aç veya ara" : "Open or search on the TV"}">
+              <ha-icon icon="mdi:magnify"></ha-icon>
+            </button>
+            <button class="btn" type="submit" data-submit
+                    aria-label="${tr ? "Gönder" : "Send"}" title="${tr ? "Gönder" : "Send"}">
+              <ha-icon icon="mdi:send"></ha-icon>
+            </button>
+          </form>`;
       } else if (row === "slider") {
         rows += `
           <div class="volume">
@@ -347,6 +415,24 @@ class VestelToshibaTVCard extends HTMLElement {
         font-size: 18px;
         font-weight: 500;
       }
+
+      .text { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 40px); gap: 6px; margin: 0; }
+      .text .btn { height: 40px; border-radius: 20px; padding: 0; }
+      .text .btn:disabled { opacity: 0.5; cursor: default; }
+      .text ha-icon { --mdc-icon-size: 22px; }
+      .text-input {
+        font: inherit;
+        font-size: 16px;
+        min-width: 0;
+        box-sizing: border-box;
+        height: 40px;
+        padding: 0 14px;
+        border: none;
+        border-radius: 20px;
+        background: var(--rc-btn);
+        color: var(--primary-text-color);
+      }
+      .text-input:focus-visible { outline: 2px solid var(--primary-color); }
 
       .volume {
         display: grid;
@@ -475,6 +561,43 @@ class VestelToshibaTVCard extends HTMLElement {
       if (level !== null) slider.value = String(level);
       value.textContent = on && level !== null ? String(level) : "–";
     }
+  }
+
+  // Card editor: pick the TV, a title and the remote style
+  static getConfigForm() {
+    const tr = (navigator.language || "").startsWith("tr");
+    const labels = {
+      entity: "TV",
+      title: tr ? "Başlık" : "Title",
+      layout: tr ? "Kumanda stili" : "Remote style",
+    };
+    return {
+      schema: [
+        {
+          name: "entity",
+          required: true,
+          selector: { entity: { filter: { domain: "media_player", integration: DOMAIN } } },
+        },
+        { name: "title", selector: { text: {} } },
+        {
+          name: "layout",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "remote", label: tr ? "Kumanda" : "Remote" },
+                {
+                  value: "keyboard",
+                  label: tr ? "Kumanda + yazı ve link kutusu" : "Remote + text and link box",
+                },
+                { value: "classic", label: tr ? "Klasik" : "Classic" },
+              ],
+            },
+          },
+        },
+      ],
+      computeLabel: (field) => labels[field.name] || field.name,
+    };
   }
 
   static getStubConfig(hass) {

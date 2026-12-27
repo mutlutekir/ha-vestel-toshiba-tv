@@ -15,5 +15,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/mutlutekir/ha-vestel-toshiba-tv/issues",
   "requirements": [],
-  "version": "1.2.2"
+  "version": "1.3.0b1"
 }
