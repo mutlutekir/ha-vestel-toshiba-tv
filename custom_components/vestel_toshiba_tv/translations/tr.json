@@ -91,6 +91,10 @@
         "text": {
           "name": "Metin",
           "description": "Link ya da aranacak metin (tek satır, en fazla 200 karakter)."
+        },
+        "search": {
+          "name": "Her zaman ara",
+          "description": "Metin link olsa bile Google'da arar."
         }
       }
     },

@@ -29,6 +29,12 @@ open_web:
       example: "home-assistant.io"
       selector:
         text:
+    search:
+      name: Always search
+      description: "Search on Google even if the text is a link."
+      default: false
+      selector:
+        boolean:
 
 send_key:
   name: Send key

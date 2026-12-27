@@ -122,7 +122,9 @@ async def async_setup_entry(
         "send_text", text_schema, "async_send_text"
     )
     platform.async_register_entity_service(
-        "open_web", text_schema, "async_open_web"
+        "open_web",
+        {**text_schema, vol.Optional("search", default=False): cv.boolean},
+        "async_open_web",
     )
 
 
@@ -571,8 +573,11 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
         async with self._text_lock:
             await self._async_type(text)
 
-    async def async_open_web(self, text: str) -> None:
-        """Open a link in the TV's browser, or search Google for other text."""
+    async def async_open_web(self, text: str, search: bool = False) -> None:
+        """Open a link in the TV's browser, or search Google for other text.
+
+        With search, a link is searched as well.
+        """
         text = text.strip()
         if not text:
             raise ServiceValidationError("The text is empty")
@@ -590,7 +595,7 @@ class VestelToshibaTV(MediaPlayerEntity, RestoreEntity):
                 "The TV did not open its browser",
             )
             await asyncio.sleep(BROWSER_LOAD_DELAY)
-            if is_link(text):
+            if not search and is_link(text):
                 await self._async_type_address(text)
                 return
             # The cursor is already in Google's search box

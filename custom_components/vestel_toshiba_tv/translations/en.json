@@ -91,6 +91,10 @@
         "text": {
           "name": "Text",
           "description": "Link or search text (one line, up to 200 characters)."
+        },
+        "search": {
+          "name": "Always search",
+          "description": "Search on Google even if the text is a link."
         }
       }
     },

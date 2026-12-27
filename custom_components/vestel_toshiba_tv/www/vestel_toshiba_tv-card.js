@@ -61,6 +61,9 @@ const DPAD = [
   { key: "down", icon: "mdi:chevron-down", label: "Down", cls: "down" },
 ];
 
+// A web address, with or without https:// (same rule as is_link in api.py)
+const LINK_RE = /^(?:https?:\/\/\S+|(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:\/\S*)?)$/iu;
+
 // Classic layout (versions up to 1.2.1)
 const CLASSIC = [
   { key: "power", icon: "mdi:power" },
@@ -209,12 +212,12 @@ class VestelToshibaTVCard extends HTMLElement {
       this._sendText("\b").catch(() => {});
     });
     const search = form.querySelector("[data-search]");
-    const run = async (service) => {
+    const run = async (service, data = {}) => {
       const text = input.value;
       if (!text || submit.disabled) return;
       submit.disabled = search.disabled = true;
       try {
-        await this._sendText(text, service);
+        await this._sendText(text, service, data);
         // Keep anything typed while the text was being sent
         if (input.value === text) input.value = "";
       } catch (err) {
@@ -223,19 +226,21 @@ class VestelToshibaTVCard extends HTMLElement {
         submit.disabled = search.disabled = false;
       }
     };
-    search.addEventListener("click", () => run("open_web"));
+    search.addEventListener("click", () => run("open_web", { search: true }));
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      run("send_text");
+      // A link is opened in the browser; other text goes to the selected field
+      run(LINK_RE.test(input.value.trim()) ? "open_web" : "send_text");
     });
   }
 
-  async _sendText(text, service = "send_text") {
+  async _sendText(text, service = "send_text", data = {}) {
     if (!this._hass) throw new Error("Not connected");
     this._haptic();
     await this._hass.callService(DOMAIN, service, {
       entity_id: this._config.entity,
       text,
+      ...data,
     });
   }
 
@@ -297,11 +302,11 @@ class VestelToshibaTVCard extends HTMLElement {
               <ha-icon icon="mdi:backspace-outline"></ha-icon>
             </button>
             <button class="btn" type="button" data-search
-                    aria-label="${tr ? "TV'de aç veya ara" : "Open or search on the TV"}" title="${tr ? "TV'de aç veya ara" : "Open or search on the TV"}">
+                    aria-label="${tr ? "TV'de Google'da ara" : "Search Google on the TV"}" title="${tr ? "TV'de Google'da ara" : "Search Google on the TV"}">
               <ha-icon icon="mdi:magnify"></ha-icon>
             </button>
             <button class="btn" type="submit" data-submit
-                    aria-label="${tr ? "Gönder" : "Send"}" title="${tr ? "Gönder" : "Send"}">
+                    aria-label="${tr ? "Linki aç ya da seçili kutuya yaz" : "Open the link, or type into the selected field"}" title="${tr ? "Linki aç ya da seçili kutuya yaz" : "Open the link, or type into the selected field"}">
               <ha-icon icon="mdi:send"></ha-icon>
             </button>
           </form>`;
