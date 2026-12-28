@@ -38,6 +38,7 @@
 <li><strong>Real volume and mute state</strong>, read from the TV, and an exact volume can be set (for example 15).</li>
 <li><strong>Sensors:</strong> <strong>Status</strong> (Off, TV broadcast, YouTube, Netflix) and <strong>Volume</strong> (0–100), ready for automations, history and dashboards.</li>
 <li><strong>Remote control:</strong> a remote-style dashboard card (round d-pad, a volume slider with the real volume, TV/YouTube/Netflix keys), the <code>vestel_toshiba_tv.send_key</code> action and the Apple Home remote in Control Center.</li>
+<li><strong>Typing, links and search:</strong> type on your computer or phone and the text appears on the TV; open links and search Google in the TV's browser (on TVs that accept text).</li>
 <li><strong>Apple Home and Siri:</strong> Volume up/down and Next/Previous channel buttons, plus optional shortcut inputs so Siri can change volume and channel.</li>
 </ul>
 
@@ -78,12 +79,31 @@
 entity: media_player.vestel_toshiba_tv
 </code></pre>
 <p>The card looks like a TV remote: Power, Internet and Source; Back, Home and Menu; a round d-pad with OK; volume keys and a volume slider that shows the TV's real volume; channel keys; TV, YouTube and Netflix; and the number pad. The power key turns red while the TV is on, and the open input and mute are highlighted. Hold the arrow, volume or channel keys to repeat them.</p>
-<p>Options: <code>title</code> (the TV's name by default; <code>title: ""</code> hides it) and <code>layout: classic</code> for the 3-column grid of earlier versions (with Play and Stop keys).</p>
+<h4>Remote styles</h4>
+<p>The card has three styles. Pick one under <strong>Remote style</strong> in the card editor, or set <code>layout</code> in YAML:</p>
+<table>
+<tr><th>Style</th><th><code>layout</code></th><th>What it is for</th></tr>
+<tr><td><strong>Remote</strong> (default)</td><td><code>remote</code></td><td>Works with every supported TV. The remote described above, without a text box.</td></tr>
+<tr><td><strong>Remote + text and link box</strong></td><td><code>keyboard</code></td><td>The same remote plus a text box, for TVs that accept text over the network. Type on your computer or phone instead of picking letters with the TV remote.</td></tr>
+<tr><td><strong>Classic</strong></td><td><code>classic</code></td><td>The 3-column button grid of earlier versions, with Play and Stop keys.</td></tr>
+</table>
+<pre><code class="language-yaml">type: custom:vestel-toshiba-tv-card
+entity: media_player.vestel_toshiba_tv
+layout: keyboard
+</code></pre>
+<p>The text box (<code>layout: keyboard</code>) has three buttons:</p>
+<ul>
+<li><strong>Send</strong> (or Enter): opens a link in the TV's browser. Any other text is typed into the field selected on the TV; if nothing on the TV can take it, the browser is opened first.</li>
+<li><strong>Magnifier</strong>: searches Google in the TV's browser.</li>
+<li><strong>Delete</strong>: deletes the last character on the TV.</li>
+</ul>
+<p>Opening a link takes about 20 seconds; do not use the TV remote meanwhile. Tested on an MB180 TV: some models accept the text but do not type it, and opening links may not work on other models. On those, keep the default style.</p>
+<p>Other option: <code>title</code> (the TV's name by default; <code>title: ""</code> hides it).</p>
 <p>The layout is based on the universal-remote-card setup shared by <a href="https://github.com/Dieghito72">@Dieghito72</a>, built into the card so nothing else needs to be installed.</p>
 <p>The card is served by the integration and added to the dashboard resources automatically (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript module). If your resources are managed in YAML, add that URL yourself. Versions up to 1.1.x copied the card to <code>config/www</code>; that copy is no longer used and can be deleted.</p>
 
 <h3>🛠️ Automations</h3>
-<p><strong>Typing on the TV:</strong> open a text field on the TV (for example in its browser), choose the remote style with the text box (<code>layout: keyboard</code>), type on your computer or phone and press Enter. The <code>vestel_toshiba_tv.send_text</code> action does the same. If you type a link, Send opens it in the TV's browser; for other text, Send opens the browser first if nothing on the TV can take the text. The magnifier button searches Google on the TV. Both use the <code>vestel_toshiba_tv.open_web</code> action. Tested on an MB180 TV; some models accept the text but do not type it. On those, keep the default remote, which has no text box.</p>
+<p><strong>Typing on the TV:</strong> <code>vestel_toshiba_tv.send_text</code> types <code>text</code> into the field selected on the TV; with <code>open_browser: true</code> it opens the browser first if nothing can take the text. <code>vestel_toshiba_tv.open_web</code> opens a link in the TV's browser and searches Google for any other text; with <code>search: true</code> it always searches.</p>
 <p>You can use the <code>vestel_toshiba_tv.send_key</code> action in your automations; target the TV entity and pick one of these keys:</p>
 <pre><code class="language-text">power, mute, volume_up, volume_down, channel_up, channel_down, up, down, left, right, ok, back, home, menu, exit, source, internet, favorites, play, stop, 0-9
 </code></pre>
@@ -154,6 +174,7 @@ entity: media_player.vestel_toshiba_tv
 <li><strong>Gerçek ses seviyesi ve sessiz durumu</strong> TV'den okunur; ses tam bir seviyeye (ör. 15) ayarlanabilir.</li>
 <li><strong>Sensörler:</strong> <strong>Durum</strong> (Kapalı, TV yayını, YouTube, Netflix) ve <strong>Ses seviyesi</strong> (0–100); otomasyonlarda, geçmişte ve dashboard'larda kullanılabilir.</li>
 <li><strong>Kumanda:</strong> Kumanda görünümlü dashboard kartı (yuvarlak yön tuşları, gerçek ses seviyesini gösteren ses çubuğu, TV/YouTube/Netflix tuşları), <code>vestel_toshiba_tv.send_key</code> eylemi ve Denetim Merkezi'ndeki Apple Home kumandası.</li>
+<li><strong>Yazı, link ve arama:</strong> bilgisayarda veya telefonda yazdığınız TV'de çıkar; TV'nin tarayıcısında link açar, Google'da arar (yazıyı kabul eden TV'lerde).</li>
 <li><strong>Apple Home ve Siri:</strong> Ses artır/azalt ve Sonraki/Önceki kanal düğmeleri; ayrıca Siri'nin ses ve kanal değiştirebilmesi için isteğe bağlı kısayol girişleri.</li>
 </ul>
 
@@ -194,12 +215,31 @@ entity: media_player.vestel_toshiba_tv
 entity: media_player.vestel_toshiba_tv
 </code></pre>
 <p>Kart bir TV kumandası gibi görünür: Güç, İnternet ve Kaynak; Geri, Ana sayfa ve Menü; ortasında OK olan yuvarlak yön tuşları; ses tuşları ve TV'nin gerçek ses seviyesini gösteren ses çubuğu; kanal tuşları; TV, YouTube ve Netflix; ve rakam tuşları. TV açıkken güç tuşu kırmızı olur, açık olan giriş ve sessiz durumu vurgulanır. Yön, ses ve kanal tuşlarını basılı tutunca tekrarlar.</p>
-<p>Seçenekler: <code>title</code> (varsayılan olarak TV'nin adı; <code>title: ""</code> başlığı gizler) ve önceki sürümlerin 3 sütunlu düzeni için <code>layout: classic</code> (Oynat ve Durdur tuşlarıyla).</p>
+<h4>Kumanda stilleri</h4>
+<p>Kartın üç stili var. Kart düzenleyicisindeki <strong>Kumanda stili</strong> listesinden seçin ya da YAML'da <code>layout</code> yazın:</p>
+<table>
+<tr><th>Stil</th><th><code>layout</code></th><th>Kimin için</th></tr>
+<tr><td><strong>Kumanda</strong> (varsayılan)</td><td><code>remote</code></td><td>Desteklenen her TV'de çalışır. Yukarıda anlatılan kumanda, yazı kutusu yok.</td></tr>
+<tr><td><strong>Kumanda + yazı ve link kutusu</strong></td><td><code>keyboard</code></td><td>Aynı kumandanın yazı kutulu hâli, ağdan yazı kabul eden TV'ler için. Harfleri TV kumandasıyla seçmek yerine bilgisayarda veya telefonda yazarsınız.</td></tr>
+<tr><td><strong>Klasik</strong></td><td><code>classic</code></td><td>Önceki sürümlerin 3 sütunlu düğme düzeni, Oynat ve Durdur tuşlarıyla.</td></tr>
+</table>
+<pre><code class="language-yaml">type: custom:vestel-toshiba-tv-card
+entity: media_player.vestel_toshiba_tv
+layout: keyboard
+</code></pre>
+<p>Yazı kutusunun (<code>layout: keyboard</code>) üç düğmesi var:</p>
+<ul>
+<li><strong>Gönder</strong> (veya Enter): linki TV'nin tarayıcısında açar. Başka bir yazıyı TV'de seçili kutuya yazar; TV'de yazılacak bir yer açık değilse önce tarayıcıyı açar.</li>
+<li><strong>Büyüteç</strong>: TV'nin tarayıcısında Google araması yapar.</li>
+<li><strong>Sil</strong>: TV'deki son harfi siler.</li>
+</ul>
+<p>Link açmak yaklaşık 20 saniye sürer, bu sırada TV kumandasını kullanmayın. MB180 modelinde denendi: bazı modeller yazıyı kabul edip ekrana yazmayabilir, link açma da başka modellerde çalışmayabilir. Onlarda varsayılan stili kullanın.</p>
+<p>Diğer seçenek: <code>title</code> (varsayılan olarak TV'nin adı; <code>title: ""</code> başlığı gizler).</p>
 <p>Düzen, <a href="https://github.com/Dieghito72">@Dieghito72</a>'nin paylaştığı universal-remote-card ayarına dayanır; ek bir kart kurmaya gerek kalmasın diye karta gömülmüştür.</p>
 <p>Kart entegrasyon tarafından sunulur ve dashboard kaynaklarına kendiliğinden eklenir (<code>/vestel_toshiba_tv/vestel_toshiba_tv-card.js</code>, JavaScript modülü). Kaynaklarınızı YAML ile yönetiyorsanız bu adresi kendiniz ekleyin. 1.1.x sürümlerinin <code>config/www</code> klasörüne kopyaladığı kart artık kullanılmaz, silebilirsiniz.</p>
 
 <h3>🛠️ Otomasyonlar</h3>
-<p><strong>TV'ye yazı yazma:</strong> TV'de bir yazı kutusu açın (örneğin tarayıcıda), kartta yazı kutulu kumanda stilini (<code>layout: keyboard</code>) seçin, bilgisayar veya telefonda kutuya yazıp Enter'a basın. <code>vestel_toshiba_tv.send_text</code> eylemi de aynı işi yapar. Link yazarsanız Gönder düğmesi onu TV'nin tarayıcısında açar; başka bir yazıda, TV'de yazılacak bir yer açık değilse önce tarayıcıyı açar. Büyüteç düğmesi TV'de Google araması yapar. İkisi de <code>vestel_toshiba_tv.open_web</code> eylemini kullanır. MB180 modelinde denendi; bazı modeller yazıyı kabul edip ekrana yazmayabilir. Onlarda yazı kutusu olmayan varsayılan kumandayı kullanın.</p>
+<p><strong>TV'ye yazı yazma:</strong> <code>vestel_toshiba_tv.send_text</code> eylemi <code>text</code> metnini TV'de seçili kutuya yazar; <code>open_browser: true</code> ile, yazılacak bir yer açık değilse önce tarayıcıyı açar. <code>vestel_toshiba_tv.open_web</code> eylemi linki TV'nin tarayıcısında açar, başka bir metni Google'da arar; <code>search: true</code> ile her zaman arar.</p>
 <p><code>vestel_toshiba_tv.send_key</code> eylemini otomasyonlarınızda kullanabilirsiniz; hedef olarak TV'yi seçip şu tuşlardan birini verin:</p>
 <pre><code class="language-text">power, mute, volume_up, volume_down, channel_up, channel_down, up, down, left, right, ok, back, home, menu, exit, source, internet, favorites, play, stop, 0-9
 </code></pre>
